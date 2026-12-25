@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A 3D WebGL port of landgreen/n-gon with all 30 canonical maps expanded into 3D, faithful quirks, physics blocks, mirrors, portals, weapons, and fields." />
+  <title>n-gon 3D — WebGL Physics Shooter</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 58,19 58,45 32,60 6,45 6,19' fill='%23f3f5f8' stroke='%23181c22' stroke-width='4'/%3E%3Ccircle cx='39' cy='28' r='5' fill='%23181c22'/%3E%3Ccircle cx='40.5' cy='28' r='2' fill='%23ef4444'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="gl-canvas" role="img" aria-label="n-gon 3D WebGL playable physics arena"></canvas>
+
+  <!-- Subtle screen-space vignettes -->
+  <div id="damage-vignette" aria-hidden="true"></div>
+  <div id="time-vignette" aria-hidden="true"></div>
+
+  <!-- Minimal geometric title overlay floating over the LIVE 3D world -->
+  <header id="title-overlay">
+    <div class="title-card">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="44" height="44">
+          <polygon points="32,4 58,19 58,45 32,60 6,45 6,19" fill="#f3f5f8" stroke="#181c22" stroke-width="3.5" stroke-linejoin="round" />
+          <circle cx="39" cy="28" r="5" fill="#181c22" />
+          <circle cx="40.5" cy="28" r="1.8" fill="#ef4444" />
+        </svg>
+      </div>
+      <h1>n-gon <span class="title-3d">3D</span></h1>
+      <p class="title-sub">WebGL physics port of <strong>landgreen/n-gon</strong> — all 30 canonical maps, expanded into 3D with mirrors, portals, gravity flips, trains, wind tunnels &amp; telekinesis.</p>
+      <div class="title-actions">
+        <button id="btn-start" type="button" class="btn-primary">Start Run</button>
+        <button id="btn-browse-maps" type="button" class="btn-secondary">Browse 30 Maps</button>
+      </div>
+      <div class="key-strip">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>Space</kbd> Jump</span>
+        <span><kbd>LMB</kbd> Fire</span>
+        <span><kbd>RMB/F</kbd> Field</span>
+        <span><kbd>R</kbd> Switch Field</span>
+        <span><kbd>1-6</kbd> Guns</span>
+        <span><kbd>V</kbd> 1P ↔ 3P</span>
+        <span><kbd>N</kbd> Fly Tour</span>
+        <span><kbd>M</kbd> Maps</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active gameplay HUD -->
+  <div id="hud" hidden>
+    <div id="hud-top-left" class="hud-panel">
+      <div class="stat-row">
+        <span class="stat-label">HP</span>
+        <div class="bar-track"><div id="hp-bar" class="bar-fill hp-fill"></div></div>
+        <span id="hp-val" class="stat-num">100</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">EN</span>
+        <div class="bar-track"><div id="en-bar" class="bar-fill en-fill"></div></div>
+        <span id="en-val" class="stat-num">100</span>
+      </div>
+      <div id="field-pill" class="field-pill">
+        <strong id="field-name">Field Emitter</strong>
+        <span id="field-desc">RMB / F</span>
+      </div>
+    </div>
+
+    <div id="hud-top-center" class="hud-panel center-pill">
+      <span id="map-name">Initial</span>
+      <span class="sep">·</span>
+      <span id="map-meta">1G · 0 mobs</span>
+      <div id="boss-wrap" hidden>
+        <div class="boss-label">FINAL CORE</div>
+        <div class="bar-track boss-track"><div id="boss-bar" class="bar-fill boss-fill"></div></div>
+      </div>
+    </div>
+
+    <div id="hud-top-right" class="hud-actions">
+      <div class="cam-switch" role="group" aria-label="Camera perspective">
+        <button id="btn-hud-1p" type="button" class="chip-btn is-active" title="First-Person Mode (V)">1P</button>
+        <button id="btn-hud-3p" type="button" class="chip-btn" title="Third-Person Mode (V)">3P</button>
+        <button id="btn-hud-25d" type="button" class="chip-btn" title="Classic 2.5D Side View">2.5D</button>
+      </div>
+      <button id="btn-fly" type="button" class="chip-btn" title="Free-fly tour (N)">Walk</button>
+      <button id="btn-mute" type="button" class="chip-btn" title="Toggle audio">SFX</button>
+      <button id="btn-menu" type="button" class="chip-btn" title="Maps &amp; settings (M/P)">Maps</button>
+    </div>
+
+    <div id="crosshair" aria-hidden="true"></div>
+
+    <div id="hud-bottom" class="hud-panel weapon-bar" aria-label="Weapons"></div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Native Modal Dialog: Pause & 30-Map Browser -->
+  <dialog id="map-dialog" aria-labelledby="map-dialog-title">
+    <div class="dialog-head">
+      <div>
+        <h2 id="map-dialog-title">n-gon 3D — Maps &amp; Controls</h2>
+        <p id="active-map-summary" class="dialog-sub">Jump straight into any extracted canonical map.</p>
+      </div>
+      <div class="dialog-controls">
+        <button id="btn-toggle-expansion" type="button" class="chip-btn">3D Expansion: ON</button>
+        <button id="btn-resume" type="button" class="btn-primary btn-sm">Resume</button>
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <h3>Unique &amp; Progression Maps (7)</h3>
+      <div id="unique-maps-grid" class="map-grid"></div>
+    </div>
+    <div class="dialog-section">
+      <h3>Core Playable Pool (23)</h3>
+      <div id="playable-maps-grid" class="map-grid"></div>
+    </div>
+    <div class="dialog-foot">
+      <div class="dialog-row-btns">
+        <button id="btn-cam-1p" type="button" class="chip-btn">1P FPS</button>
+        <button id="btn-cam-3p" type="button" class="chip-btn">3P Orbit</button>
+        <button id="btn-cam-25d" type="button" class="chip-btn">2.5D Classic</button>
+        <button id="btn-restart-run" type="button" class="chip-btn">Restart Run</button>
+      </div>
+      <span class="dialog-hint">Press <kbd>Esc</kbd> or <kbd>M</kbd> to return</span>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: Tech Upgrade Selection -->
+  <dialog id="tech-dialog" aria-labelledby="tech-dialog-title" closedby="none">
+    <h2 id="tech-dialog-title">Level Cleared — Choose Tech</h2>
+    <p class="dialog-sub">Select one upgrade before entering the next chamber.</p>
+    <div id="tech-grid" class="tech-grid"></div>
+  </dialog>
+
+  <!-- Native Modal Dialog: End State (Death / Victory) -->
+  <dialog id="end-dialog" aria-labelledby="end-dialog-title" closedby="none">
+    <h2 id="end-dialog-title">Run Complete</h2>
+    <p id="end-summary" class="dialog-sub"></p>
+    <div class="title-actions">
+      <button id="btn-end-restart" type="button" class="btn-primary">New Run</button>
+      <button id="btn-end-maps" type="button" class="btn-secondary">Browse Maps</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
