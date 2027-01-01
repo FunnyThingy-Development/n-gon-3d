@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="A 3D WebGL port of landgreen/n-gon with all 30 canonical maps expanded into 3D, faithful quirks, physics blocks, mirrors, portals, weapons, and fields." />
+  <meta name="description" content="A 3D WebGL port of landgreen/n-gon featuring all 30 canonical maps, all 12 original guns, all 12 original fields, and the 610-entry original tech catalog." />
   <title>n-gon 3D — WebGL Physics Shooter</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 58,19 58,45 32,60 6,45 6,19' fill='%23f3f5f8' stroke='%23181c22' stroke-width='4'/%3E%3Ccircle cx='39' cy='28' r='5' fill='%23181c22'/%3E%3Ccircle cx='40.5' cy='28' r='2' fill='%23ef4444'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,9 +14,9 @@
 <body>
   <canvas id="gl-canvas" role="img" aria-label="n-gon 3D WebGL playable physics arena"></canvas>
 
-  <!-- Subtle screen-space vignettes -->
   <div id="damage-vignette" aria-hidden="true"></div>
   <div id="time-vignette" aria-hidden="true"></div>
+  <div id="dmg-layer" aria-hidden="true"></div>
 
   <!-- Minimal geometric title overlay floating over the LIVE 3D world -->
   <header id="title-overlay">
@@ -29,10 +29,10 @@
         </svg>
       </div>
       <h1>n-gon <span class="title-3d">3D</span></h1>
-      <p class="title-sub">WebGL physics port of <strong>landgreen/n-gon</strong> — all 30 canonical maps, expanded into 3D with mirrors, portals, gravity flips, trains, wind tunnels &amp; telekinesis.</p>
+      <p class="title-sub">Full 3D WebGL port of <strong>landgreen/n-gon</strong> — 30 canonical maps, 12 original guns, 12 original fields, and the real <strong>610-entry original tech pool</strong>.</p>
       <div class="title-actions">
         <button id="btn-start" type="button" class="btn-primary">Start Run</button>
-        <button id="btn-browse-maps" type="button" class="btn-secondary">Browse 30 Maps</button>
+        <button id="btn-browse-maps" type="button" class="btn-secondary">Maps &amp; Tech</button>
       </div>
       <div class="key-strip">
         <span><kbd>WASD</kbd> Move</span>
@@ -40,10 +40,10 @@
         <span><kbd>LMB</kbd> Fire</span>
         <span><kbd>RMB/F</kbd> Field</span>
         <span><kbd>R</kbd> Switch Field</span>
-        <span><kbd>1-6</kbd> Guns</span>
+        <span><kbd>Q/E</kbd> Guns</span>
         <span><kbd>V</kbd> 1P ↔ 3P</span>
-        <span><kbd>N</kbd> Fly Tour</span>
-        <span><kbd>M</kbd> Maps</span>
+        <span><kbd>N</kbd> Fly</span>
+        <span><kbd>M</kbd> Menu</span>
       </div>
     </div>
   </header>
@@ -62,8 +62,14 @@
         <span id="en-val" class="stat-num">100</span>
       </div>
       <div id="field-pill" class="field-pill">
-        <strong id="field-name">Field Emitter</strong>
+        <strong id="field-name">field emitter</strong>
         <span id="field-desc">RMB / F</span>
+      </div>
+      <div id="ngon-stats" class="mini-stats">
+        <span>res: <strong id="stat-research">1</strong></span>
+        <span>cpl: <strong id="stat-coupling">0</strong></span>
+        <span>tech: <strong id="stat-tech">0</strong></span>
+        <span id="stat-diff">normal</span>
       </div>
     </div>
 
@@ -85,22 +91,25 @@
       </div>
       <button id="btn-fly" type="button" class="chip-btn" title="Free-fly tour (N)">Walk</button>
       <button id="btn-mute" type="button" class="chip-btn" title="Toggle audio">SFX</button>
-      <button id="btn-menu" type="button" class="chip-btn" title="Maps &amp; settings (M/P)">Maps</button>
+      <button id="btn-menu" type="button" class="chip-btn" title="Maps, arsenal &amp; tech (M/P)">Menu</button>
     </div>
+
+    <!-- Classic n-gon bottom-left monospace in-game console log -->
+    <div id="console-log" aria-live="polite"></div>
 
     <div id="crosshair" aria-hidden="true"></div>
 
-    <div id="hud-bottom" class="hud-panel weapon-bar" aria-label="Weapons"></div>
+    <div id="hud-bottom" class="hud-panel weapon-bar" aria-label="Owned weapons"></div>
 
     <div id="toast" role="status" aria-live="polite"></div>
   </div>
 
-  <!-- Native Modal Dialog: Pause & 30-Map Browser -->
+  <!-- Native Modal Dialog: Pause Menu (Maps / Original Guns & Fields / Owned & 610 Tech Pool) -->
   <dialog id="map-dialog" aria-labelledby="map-dialog-title">
     <div class="dialog-head">
       <div>
-        <h2 id="map-dialog-title">n-gon 3D — Maps &amp; Controls</h2>
-        <p id="active-map-summary" class="dialog-sub">Jump straight into any extracted canonical map.</p>
+        <h2 id="map-dialog-title">n-gon 3D — Menu</h2>
+        <p id="active-map-summary" class="dialog-sub">Jump into any canonical map, equip original guns/fields, or inspect all 610 original tech entries.</p>
       </div>
       <div class="dialog-controls">
         <button id="btn-toggle-expansion" type="button" class="chip-btn">3D Expansion: ON</button>
@@ -108,14 +117,49 @@
       </div>
     </div>
 
-    <div class="dialog-section">
-      <h3>Unique &amp; Progression Maps (7)</h3>
-      <div id="unique-maps-grid" class="map-grid"></div>
+    <div class="dialog-tabs" role="tablist" aria-label="Menu sections">
+      <button id="tab-maps" type="button" class="chip-btn is-active" role="tab" aria-selected="true">Maps (30)</button>
+      <button id="tab-arsenal" type="button" class="chip-btn" role="tab" aria-selected="false">Guns (12) &amp; Fields (12)</button>
+      <button id="tab-tech" type="button" class="chip-btn" role="tab" aria-selected="false">Tech Pool (610)</button>
     </div>
-    <div class="dialog-section">
-      <h3>Core Playable Pool (23)</h3>
-      <div id="playable-maps-grid" class="map-grid"></div>
+
+    <div id="panel-maps">
+      <div class="dialog-section">
+        <h3>Unique &amp; Progression Maps (7)</h3>
+        <div id="unique-maps-grid" class="map-grid"></div>
+      </div>
+      <div class="dialog-section">
+        <h3>Core Playable Pool (23)</h3>
+        <div id="playable-maps-grid" class="map-grid"></div>
+      </div>
     </div>
+
+    <div id="panel-arsenal" hidden>
+      <div class="dialog-section">
+        <h3>Difficulty Mode</h3>
+        <div id="diff-grid" class="compact-grid"></div>
+      </div>
+      <div class="dialog-section">
+        <h3>Original Guns (click to unlock &amp; equip)</h3>
+        <div id="arsenal-guns-grid" class="map-grid"></div>
+      </div>
+      <div class="dialog-section">
+        <h3>Original Fields (click to equip)</h3>
+        <div id="arsenal-fields-grid" class="map-grid"></div>
+      </div>
+    </div>
+
+    <div id="panel-tech" hidden>
+      <div class="dialog-section">
+        <div class="tech-toolbar">
+          <input id="tech-search" type="search" placeholder="Search 610 original tech (e.g. nitinol, tungsten, nail-bot, wave)..." aria-label="Search original tech" />
+          <span id="tech-owned-badge" class="map-tag">0 owned</span>
+        </div>
+        <div id="owned-tech-strip" class="owned-strip"></div>
+        <div id="all-tech-grid" class="map-grid"></div>
+      </div>
+    </div>
+
     <div class="dialog-foot">
       <div class="dialog-row-btns">
         <button id="btn-cam-1p" type="button" class="chip-btn">1P FPS</button>
@@ -127,11 +171,19 @@
     </div>
   </dialog>
 
-  <!-- Native Modal Dialog: Tech Upgrade Selection -->
-  <dialog id="tech-dialog" aria-labelledby="tech-dialog-title" closedby="none">
-    <h2 id="tech-dialog-title">Level Cleared — Choose Tech</h2>
-    <p class="dialog-sub">Select one upgrade before entering the next chamber.</p>
-    <div id="tech-grid" class="tech-grid"></div>
+  <!-- Authentic n-gon Choice Overlay (gun / field / tech / difficulty) -->
+  <dialog id="choice-dialog" aria-labelledby="choice-dialog-title" closedby="none">
+    <div class="dialog-head">
+      <div>
+        <h2 id="choice-dialog-title">choose a tech</h2>
+        <p id="choice-dialog-sub" class="dialog-sub">original landgreen/n-gon tech pool</p>
+      </div>
+      <div class="dialog-controls">
+        <button id="btn-choice-reroll" type="button" class="chip-btn">reroll (1 research)</button>
+        <button id="btn-choice-cancel" type="button" class="btn-secondary btn-sm">cancel</button>
+      </div>
+    </div>
+    <div id="choice-grid" class="tech-grid"></div>
   </dialog>
 
   <!-- Native Modal Dialog: End State (Death / Victory) -->
