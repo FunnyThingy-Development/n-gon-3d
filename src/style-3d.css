@@ -1,0 +1,82 @@
+/* Minimal non-intrusive 3D layer styles riding seamlessly alongside original n-gon style.css */
+#gl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+}
+
+#canvas {
+  z-index: 1;
+}
+
+#ngon-3d-bar {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: inline-flex;
+  align-items: center;
+  background: rgba(250, 252, 253, 0.88);
+  border: 1.5px solid #333;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+#ngon-3d-bar button {
+  appearance: none;
+  border: none;
+  border-right: 1px solid rgba(51, 51, 51, 0.2);
+  background: transparent;
+  color: #333;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#ngon-3d-bar button:last-child {
+  border-right: none;
+}
+
+#ngon-3d-bar button:hover {
+  background: rgba(51, 51, 51, 0.08);
+}
+
+#ngon-3d-bar button.is-active {
+  background: #333;
+  color: #fafcfd;
+}
+
+#crosshair-3d {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(30, 34, 40, 0.85);
+  border-radius: 50%;
+  z-index: 450;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+
+#crosshair-3d::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  background: #ef4444;
+  border-radius: 50%;
+}
